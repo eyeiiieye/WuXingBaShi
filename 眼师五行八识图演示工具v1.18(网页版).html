@@ -3048,7 +3048,7 @@
       <div class="row-item">
         <label>透明背景</label>
         <label class="switch">
-          <input type="checkbox" id="canvasAlpha" checked>
+          <input type="checkbox" id="canvasAlpha">
           <span class="slider"></span>
         </label>
         <span class="hint-inline">图像区背景</span>
@@ -3830,6 +3830,28 @@ const I18N_MESSAGES = Object.freeze({
   "draw.noImage": { zh: "未检测到图片内容。", en: "No image content detected." },
   "draw.imageLoadFailed": { zh: "图片加载失败，请换一张图片重试。", en: "Failed to load the image. Please try another one." },
   "draw.readFileFailed": { zh: "读取文件失败。", en: "Failed to read the file." },
+  // 通用确认弹窗与导入提示（统一走 i18nT，避免英文界面残留中文）
+  "ui.import": { zh: "导入", en: "Import" },
+  "ui.clear": { zh: "清除", en: "Clear" },
+  "ui.clearAll": { zh: "清空", en: "Clear" },
+  "ui.importFailed": { zh: "导入失败", en: "Import Failed" },
+  "ui.deleteTemplate": { zh: "删除模板", en: "Delete Template" },
+  "import.confirm": { zh: "确认导入{{version}}的数据？\n将覆盖当前应用配置与缓存内容。", en: "Import{{version}} data?\nThis will overwrite the current app settings and cache." },
+  "import.invalidJson": { zh: "文件不是有效的 JSON", en: "The file is not valid JSON." },
+  "import.notExportedData": { zh: "不是本工具导出的数据文件", en: "This is not a data file exported by this tool." },
+  "import.checksumFailed": { zh: "数据校验失败（MD5 不一致），文件可能已损坏或被修改", en: "Data verification failed (MD5 mismatch); the file may be corrupted or modified." },
+  "import.noConfigData": { zh: "文件中没有可用的配置数据", en: "The file contains no usable configuration data." },
+  "import.storageUnavailable": { zh: "浏览器存储不可用，可能超出容量限制。", en: "Browser storage is unavailable, possibly due to the storage limit." },
+  "import.readFileFailed": { zh: "无法读取所选文件。", en: "Unable to read the selected file." },
+  "draw.deleteTemplateConfirm": { zh: "确定删除模板「{{name}}」吗？", en: "Delete template \"{{name}}\"?" },
+  "draw.clearAllConfirm": { zh: "确定清除所有图层的笔迹吗？", en: "Clear all strokes in every layer?" },
+  "draw.clearLayerConfirm": { zh: "确定清除当前图层「{{name}}」的全部笔迹吗？", en: "Clear all strokes in the current layer \"{{name}}\"?" },
+  "draw.mergeAllLayersConfirm": { zh: "确定合并全部 {{count}} 个图层吗？合并后仅保留当前图层「{{target}}」。", en: "Merge all {{count}} layers? Only the current layer \"{{target}}\" will remain." },
+  "go.clearBoardConfirm": { zh: "确定要清空棋盘吗？\n所有落子记录将被清除，且不可撤销。", en: "Clear the Go board?\nAll moves will be permanently removed." },
+  "go.passConfirm": { zh: "确定要由 {{color}} 方停一手吗？\n若对方也停一手，将进入终局死棋标记。", en: "Confirm pass for {{color}}?\nIf both sides pass consecutively, dead-stone marking begins." },
+  "go.endGameConfirm": { zh: "确认当前死棋标记并计算最终数目？", en: "Confirm the dead-stone markings and calculate the final score?" },
+  "yy.atLeastOneChannel": { zh: "至少添加一组管道", en: "Add at least one channel pair." },
+  "yy.channelIncomplete": { zh: "第 {{index}} 组管道需填写完整", en: "Channel pair {{index}} is incomplete." },
 });
 // 中文原文反查英文 key：现有 DOM 自动翻译与业务代码无需逐处绑定 key。
 const I18N_ZH_TO_KEY = Object.freeze(Object.fromEntries(
@@ -6746,8 +6768,9 @@ function drawYyAntonyms(angle) {
   const total = n * 2;
   const step = Math.PI * 2 / total;
   const dir = an.reverse ? -1 : 1;   // 反向：仍从顶部「阳」起，改为逆时针排布
-  const r = OUTER_CIRCLE_R + 22;     // 文字中心与大圆边线保持距离
-  const size = 15;
+  const r = OUTER_CIRCLE_R + 12;     // 文字中心与大圆边线保持距离，与圆图卦符一致
+  const size = 10;                   // 参考圆图卦名，单字竖排并缩小字号
+  const charStep = size * 1.12;      // 竖排字距
   ctx.save();
   ctx.translate(CX, CY);
   ctx.rotate(angle);
@@ -6805,15 +6828,28 @@ function drawYyAntonyms(angle) {
       }
     }
   }
-  // 文字：前 n 位为正词，后 n 位为对应反词；卦符（如先天圆图）用符号字体，其余用名称字体
+  // 文字：前 n 位为正词，后 n 位为对应反词；参考方圆图-圆图卦名，单字沿径向竖排，
+  // 尾字锚定在半径 r（与单字位置一致），其余字向外延伸，字形顶部朝外（局部 +y 朝圆心）；
+  // 卦符（如先天圆图）用符号字体，其余用名称字体
   ctx.globalAlpha = 1;
   ctx.fillStyle = COLOR_FG;
   for (let i = 0; i < total; i++) {
     const a = -Math.PI / 2 + dir * i * step;
     const word = i < n ? pairs[i][0] : pairs[i - n][1];
     if (!word) continue;
+    const len = word.length;
+    ctx.save();
+    ctx.translate(r * Math.cos(a), r * Math.sin(a));
+    ctx.rotate(a + Math.PI / 2);   // 字形顶部朝外，与圆图卦名一致
     ctx.font = size + 'px ' + (GUA_NAMES[word] ? GUA_FONT : GUA_NAME_FONT);
-    ctx.fillText(word, r * Math.cos(a), r * Math.sin(a));
+    if (len <= 1) {
+      ctx.fillText(word, 0, 0);
+    } else {
+      for (let k = 0; k < len; k++) {
+        ctx.fillText(word[k], 0, charStep * (k - (len - 1)));
+      }
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -6877,7 +6913,7 @@ const BAGUA_OUTER_R = BAGUA_INNER_R + BAGUA_BAND_HALF * 2; // 外卦：内缘紧
 const BAGUA_WUXING = ['火', '土', '金', '水', '木'];
 const BAGUA_TIANGAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 const BAGUA_DIZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-const BAGUA_JIEQI = ['立春', '雨水', '惊蛰', '春分', '清明', '谷雨', '立夏', '小满', '芒种', '夏至', '小暑', '大暑', '立秋', '处暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至', '小寒', '大寒'];
+const BAGUA_JIEQI = ['夏至', '小暑', '大暑', '立秋', '处暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至', '小寒', '大寒', '立春', '雨水', '惊蛰', '春分', '清明', '谷雨', '立夏', '小满', '芒种'];
 // 天干 / 地支 / 节气：三等分外卦边线到五行大盘外圆之间的环带
 const BAGUA_TEXT_BAND = (OUTER_CIRCLE_R - (BAGUA_OUTER_R + BAGUA_BAND_HALF)) / 3;
 const BAGUA_TEXT_BAND_HALF = BAGUA_TEXT_BAND / 2;
@@ -6918,6 +6954,10 @@ function drawBaguaRing(list, radius, angle, showName, showXiang, reverse, ring) 
     if (ring.border) {
       ctx.beginPath();
       ctx.arc(0, 0, radius + BAGUA_BAND_HALF, 0, Math.PI * 2);
+      ctx.stroke();
+      // 边线内侧再加一个环（环带内缘），与五行环的内外边线保持一致
+      ctx.beginPath();
+      ctx.arc(0, 0, radius - BAGUA_BAND_HALF, 0, Math.PI * 2);
       ctx.stroke();
     }
     if (ring.divider) {
@@ -6999,6 +7039,10 @@ function drawTextRing(list, radius, angle, reverse, ring, size, half = BAGUA_TEX
     if (ring.border) {
       ctx.beginPath();
       ctx.arc(0, 0, radius + half, 0, Math.PI * 2);
+      ctx.stroke();
+      // 边线内侧再加一个环（环带内缘），与五行环的内外边线保持一致
+      ctx.beginPath();
+      ctx.arc(0, 0, radius - half, 0, Math.PI * 2);
       ctx.stroke();
     }
     if (ring.divider) {
@@ -7342,13 +7386,13 @@ function closeDataModal() {
   dataMaskEl.classList.remove('show');
 }
 function showDataModal(opts) {
-  dataModalTitleEl.textContent = opts.title || '提示';
+  dataModalTitleEl.textContent = opts.title || i18nT('ui.notice');
   dataModalTextEl.textContent = '';
   String(opts.message || '').split('\n').forEach((line, i) => {
     if (i) dataModalTextEl.appendChild(document.createElement('br'));
     dataModalTextEl.appendChild(document.createTextNode(line));
   });
-  dataModalOkBtn.textContent = opts.okText || '确定';
+  dataModalOkBtn.textContent = opts.okText || i18nT('ui.ok');
   dataModalCancelBtn.style.display = opts.showCancel ? '' : 'none';
   dataModalOnOk = opts.onOk || null;
   dataModalOnCancel = opts.onCancel || null;
@@ -7384,13 +7428,13 @@ function parseImportPayload(text) {
   try {
     payload = JSON.parse(String(text));
   } catch (e) {
-    return { ok: false, msg: '文件不是有效的 JSON' };
+    return { ok: false, msg: i18nT('import.invalidJson') };
   }
   const data = payload && payload.data && typeof payload.data === 'object' ? payload.data : null;
-  if (!data) return { ok: false, msg: '不是本工具导出的数据文件' };
+  if (!data) return { ok: false, msg: i18nT('import.notExportedData') };
   // 校验完整性（旧文件可能没有 hash 字段）
   if (payload.hash && md5(JSON.stringify(data)) !== payload.hash) {
-    return { ok: false, msg: '数据校验失败（MD5 不一致），文件可能已损坏或被修改' };
+    return { ok: false, msg: i18nT('import.checksumFailed') };
   }
   const normalized = {};
   const keys = [];
@@ -7401,7 +7445,7 @@ function parseImportPayload(text) {
     normalized[nk] = data[k];
     keys.push(nk);
   });
-  if (!keys.length) return { ok: false, msg: '文件中没有可用的配置数据' };
+  if (!keys.length) return { ok: false, msg: i18nT('import.noConfigData') };
   return { ok: true, data: normalized, keys, version: payload.version || '' };
 }
 
@@ -7414,13 +7458,13 @@ importDataFile.addEventListener('change', ev => {
   reader.onload = () => {
     const res = parseImportPayload(reader.result);
     if (!res.ok) {
-      showDataModal({ title: '导入失败', message: res.msg });
+      showDataModal({ title: i18nT('ui.importFailed'), message: res.msg });
       return;
     }
     showDataModal({
-      title: '导入数据',
-      message: '确认导入' + (res.version ? ' ' + res.version : '') + '的数据？\n将覆盖当前应用配置与缓存内容。',
-      okText: '导入',
+      title: i18nT('ui.importData'),
+      message: i18nT('import.confirm', { version: res.version ? ' ' + res.version : '' }),
+      okText: i18nT('ui.import'),
       showCancel: true,
       onOk: () => {
         dataImporting = true; // 导入期间禁用自动保存
@@ -7436,14 +7480,14 @@ importDataFile.addEventListener('change', ev => {
           res.keys.forEach(k => localStorage.setItem(k, res.data[k]));
         } catch (e) {
           dataImporting = false;
-          showDataModal({ title: '导入失败', message: '浏览器存储不可用，可能超出容量限制。' });
+          showDataModal({ title: i18nT('ui.importFailed'), message: i18nT('import.storageUnavailable') });
           return;
         }
         location.reload();
       },
     });
   };
-  reader.onerror = () => showDataModal({ title: '导入失败', message: '无法读取所选文件。' });
+  reader.onerror = () => showDataModal({ title: i18nT('ui.importFailed'), message: i18nT('import.readFileFailed') });
   reader.readAsText(file);
 });
 
@@ -8746,9 +8790,9 @@ document.getElementById('drawTplList').addEventListener('click', e => {
     const tpl = savedTpls.find(t => t.id === id);
     if (!tpl) return;
     showDataModal({
-      title: '删除模板',
-      message: `确定删除模板「${tpl.name}」吗？`,
-      okText: '删除',
+      title: i18nT('ui.deleteTemplate'),
+      message: i18nT('draw.deleteTemplateConfirm', { name: tpl.name }),
+      okText: i18nT('ui.delete'),
       showCancel: true,
       onOk: () => {
         savedTpls = savedTpls.filter(t => t.id !== id);
@@ -9152,9 +9196,9 @@ document.getElementById('drawBorder').addEventListener('change', e => { state.dr
 document.getElementById('drawEraser').addEventListener('change', e => { state.draw.eraser = e.target.checked; updateEraserCursorState(); });
 document.getElementById('drawClear').addEventListener('click', () => {
   showDataModal({
-    title: '清除画板',
-    message: '确定清除所有图层的笔迹吗？',
-    okText: '清除',
+    title: i18nT('ui.clearBoard_14xm7fk'),
+    message: i18nT('draw.clearAllConfirm'),
+    okText: i18nT('ui.clear'),
     showCancel: true,
     onOk: clearDraw,
   });
@@ -9165,9 +9209,9 @@ document.getElementById('drawClearLayer').addEventListener('click', () => {
   const l = activeDrawLayer();
   if (!l || !l.shapes.length) return;
   showDataModal({
-    title: '清除图层',
-    message: `确定清除当前图层「${l.name}」的全部笔迹吗？`,
-    okText: '清除',
+    title: i18nT('ui.clearLayer'),
+    message: i18nT('draw.clearLayerConfirm', { name: l.name }),
+    okText: i18nT('ui.clear'),
     showCancel: true,
     onOk: () => {
       l.shapes = [];
@@ -9195,9 +9239,9 @@ document.getElementById('drawMergeAll').addEventListener('click', () => {
   if (state.draw.layers.length < 2) return;
   const target = activeDrawLayer();
   showDataModal({
-    title: '合并图层',
-    message: `确定合并全部 ${state.draw.layers.length} 个图层吗？合并后仅保留当前图层「${target.name}」。`,
-    okText: '合并',
+    title: i18nT('ui.mergeLayers'),
+    message: i18nT('draw.mergeAllLayersConfirm', { count: state.draw.layers.length, target: target.name }),
+    okText: i18nT('ui.merge'),
     showCancel: true,
     onOk: mergeAllDrawLayers,
   });
@@ -9506,13 +9550,13 @@ document.getElementById('yyAntoAdd').addEventListener('click', () => {
 });
 document.getElementById('yyAntoSave').addEventListener('click', () => {
   if (!yyAntoDraft.length) {
-    yyAntoErrEl.textContent = '至少添加一组管道';
+    yyAntoErrEl.textContent = i18nT('yy.atLeastOneChannel');
     return;
   }
   for (let i = 0; i < yyAntoDraft.length; i++) {
     const r = yyAntoDraft[i];
     if (!r.pos.trim() || !r.neg.trim()) {
-      yyAntoErrEl.textContent = '第 ' + (i + 1) + ' 组管道需填写完整';
+      yyAntoErrEl.textContent = i18nT('yy.channelIncomplete', { index: i + 1 });
       return;
     }
   }
@@ -9629,9 +9673,9 @@ document.getElementById('goRedo').addEventListener('click', () => {
 });
 document.getElementById('goClear').addEventListener('click', () => {
   showDataModal({
-    title: '清空棋盘',
-    message: '确定要清空棋盘吗？\n所有落子记录将被清除，且不可撤销。',
-    okText: '清空',
+    title: i18nT('ui.clearBoard'),
+    message: i18nT('go.clearBoardConfirm'),
+    okText: i18nT('ui.clearAll'),
     showCancel: true,
     onOk: () => {
       resetGoGame();
@@ -9654,9 +9698,9 @@ document.getElementById('goPass').addEventListener('click', () => {
   const color = state.fy.go.color === 'alternate' ? goNext : state.fy.go.color;
   const colorName = color === 'white' ? '白' : '黑';
   showDataModal({
-    title: '停一手',
-    message: `确定要由 ${colorName} 方停一手吗？\n若对方也停一手，将进入终局死棋标记。`,
-    okText: '停一手',
+    title: i18nT('ui.pass'),
+    message: i18nT('go.passConfirm', { color: i18nT(colorName) }),
+    okText: i18nT('ui.pass'),
     showCancel: true,
     onOk: () => {
       applyGoMoveRecord({
@@ -9677,9 +9721,9 @@ document.getElementById('goScore').addEventListener('click', () => {
     showGoRuleMessage('点击棋子标记死棋，完成后确认数目');
   } else {
     showDataModal({
-      title: '终局确认',
-      message: '确认当前死棋标记并计算最终数目？',
-      okText: '确认数目',
+      title: i18nT('ui.confirmEndGame'),
+      message: i18nT('go.endGameConfirm'),
+      okText: i18nT('ui.confirmScore'),
       showCancel: true,
       onOk: () => {
         goScoreResult = calculateGoScore();
@@ -11367,7 +11411,7 @@ function applyConfig(cfg) {
   setLanguage(cfg.lang === 'en' ? 'en' : 'zh');
 
   // 图像区
-  canvasAlphaToggle.checked = cfg.alpha ? !!cfg.alpha.on : true;
+  canvasAlphaToggle.checked = cfg.alpha ? !!cfg.alpha.on : false;
   canvasAlphaRange.value = (cfg.alpha && Number.isFinite(cfg.alpha.value)) ? cfg.alpha.value : 0;
   applyCanvasAlpha();
   bgCollectOccluders();
@@ -11549,7 +11593,7 @@ document.getElementById('settingsRestore').addEventListener('click', () => {
   setTheme('light');
   setLanguage('zh');
 
-  canvasAlphaToggle.checked = true;
+  canvasAlphaToggle.checked = false;
   canvasAlphaRange.value = 0;
   applyCanvasAlpha();
   canvasNoChrome.checked = false;
